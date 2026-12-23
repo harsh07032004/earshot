@@ -6,7 +6,7 @@ one deployment, and each sees only its own data.
 
 ![Earshot dashboard](docs/dashboard.png)
 
-The conversations in the demo are made up. Their analysis came from this pipeline, using its offline rules.
+**[Live demo](https://harsh07032004.github.io/earshot/)** (front end only, no server behind it). The conversations in it are made up. Their analysis came from this pipeline, using its offline rules.
 
 ## How it works
 
