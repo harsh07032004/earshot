@@ -22,7 +22,9 @@ app.middleware("http")(logs.request_logging)
 def google_caller(authorization: str = Header("")) -> None:
     """Accepts only a Google-signed token for our audience, from one of our service accounts."""
     if not settings.push_audience:
-        return  # local development and emulators do not sign requests
+        if settings.allow_unsigned_push == "1":
+            return  # local development: emulators do not sign requests
+        raise HTTPException(503, "PUSH_AUDIENCE is not configured")
     try:
         claims = id_token.verify_oauth2_token(authorization.removeprefix("Bearer "), google_requests.Request(),
                                               settings.push_audience)

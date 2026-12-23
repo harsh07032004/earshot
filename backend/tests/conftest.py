@@ -10,11 +10,12 @@ for p in (ROOT / "backend", ROOT / "pipelines", ROOT / "functions" / "import_tra
     sys.path.insert(0, str(p))
 ADMIN_URL = os.getenv("ADMIN_DATABASE_URL", "postgresql://postgres:postgres@localhost:5432/earshot_test")
 os.environ["JWT_SECRET"] = "test-secret-that-is-longer-than-32-characters"
+os.environ["ALLOW_UNSIGNED_PUSH"] = "1"
 os.environ["DATABASE_URL"] = ADMIN_URL.replace("postgres:postgres@", "earshot_app:earshot@")
 
 import psycopg  # noqa: E402
 import pytest  # noqa: E402
-from earshot import analysis, auth, db, events, storage  # noqa: E402
+from earshot import analysis, auth, db, events, ratelimit, storage  # noqa: E402
 from earshot.config import settings  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
@@ -90,7 +91,8 @@ def login(api, tenants):
 
 
 @pytest.fixture(autouse=True)
-def rules_analyzer():
+def fresh_process_state():
+    ratelimit.reset()
     analysis.analyzer.cache_clear()
 
 

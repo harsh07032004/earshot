@@ -70,6 +70,22 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: benchmarks, path: "*.json" }
 
+  security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: pip install -q bandit pip-audit
+      - name: Static analysis (SAST)
+        run: bandit -q -ll -r backend/earshot functions pipelines
+      - name: Known vulnerabilities in dependencies
+        run: pip-audit -r backend/requirements.txt && npm audit --prefix frontend --omit=dev --audit-level=high
+      - name: Secrets in the git history
+        run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.21.2 git /repo --redact --no-banner
+
   frontend:
     runs-on: ubuntu-latest
     timeout-minutes: 10

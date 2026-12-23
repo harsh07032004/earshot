@@ -8,6 +8,7 @@ x-app: &app
     STORAGE_EMULATOR_HOST: http://gcs:4443
     JWT_SECRET: local-development-secret-not-for-production
     CORS_ORIGINS: http://localhost:5173
+    ALLOW_UNSIGNED_PUSH: "1"
 services:
   db:
     image: postgres:17

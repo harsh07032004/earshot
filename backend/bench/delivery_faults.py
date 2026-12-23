@@ -18,6 +18,7 @@ sys.path.insert(0, str(ROOT / "backend"))
 ADMIN = os.environ["ADMIN_DATABASE_URL"]
 os.environ["DATABASE_URL"] = ADMIN.replace("postgres:postgres@", "earshot_app:earshot@")
 os.environ.setdefault("JWT_SECRET", "x" * 32)
+os.environ["ALLOW_UNSIGNED_PUSH"] = "1"
 assert os.getenv("PUBSUB_EMULATOR_HOST") and os.getenv("STORAGE_EMULATOR_HOST"), "start the emulators first"
 
 import psycopg  # noqa: E402

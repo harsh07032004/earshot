@@ -20,6 +20,8 @@ class Settings:
     # for this audience, issued to one of these service accounts.
     push_audience: str = _env("PUSH_AUDIENCE")
     push_accounts: str = _env("PUSH_SERVICE_ACCOUNTS")
+    # Local stack and emulators only. Without it, a missing PUSH_AUDIENCE refuses every call.
+    allow_unsigned_push: str = _env("ALLOW_UNSIGNED_PUSH")
     max_attempts: int = field(default_factory=lambda: int(os.getenv("MAX_ATTEMPTS", "5")))
 
 

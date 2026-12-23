@@ -57,6 +57,11 @@ first checks that both versions return the same numbers.
 | 30 days | 290.6 ms | 23.9 ms |
 | 90 days | 618.4 ms | 87.6 ms |
 
+## Security
+
+[SECURITY.md](SECURITY.md) has the threat model: what could go wrong, what stops it, and what is still open. CI runs static
+analysis, a dependency audit and a secret scan on every push.
+
 ## Run it
 
 ```sh

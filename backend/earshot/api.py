@@ -6,11 +6,11 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Query, Response
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
-from . import auth, db, events, logs, storage
+from . import auth, db, events, logs, ratelimit, storage
 from .auth import User, current_user, require
 from .ingest import ConversationIn, ingest
 
@@ -22,9 +22,18 @@ if origins := [o for o in os.getenv("CORS_ORIGINS", "").split(",") if o]:
                        allow_headers=["authorization", "content-type"])
 
 
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers.update({"X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY",
+                             "Referrer-Policy": "no-referrer", "Cache-Control": "no-store",
+                             "Strict-Transport-Security": "max-age=31536000"})
+    return response
+
+
 class Login(BaseModel):
-    email: str
-    password: str
+    email: str = Field(max_length=254)
+    password: str = Field(max_length=256)  # scrypt cost grows with input
 
 
 @app.get("/healthz")
@@ -35,10 +44,17 @@ def healthz():
 
 
 @app.post("/v1/auth/login")
-def login(body: Login):
+def login(body: Login, request: Request):
+    # Cloud Run appends the real client address last; earlier entries are supplied by the client.
+    forwarded = request.headers.get("x-forwarded-for", "").split(",")[-1].strip()
+    client = forwarded or (request.client.host if request.client else "unknown")
+    keys = {f"ip:{client}": 50, f"account:{client}:{body.email.strip().lower()}": 10}
+    if ratelimit.blocked(keys):
+        raise HTTPException(429, "Too many failed attempts. Try again in 15 minutes.", {"Retry-After": "900"})
     with db.system_tx() as conn:
         row = conn.execute("SELECT * FROM find_login(%s)", (body.email.strip(),)).fetchone()
     if not auth.verify_password(body.password, row["password_hash"] if row else None):
+        ratelimit.record(keys)
         raise HTTPException(401, "Wrong email or password")
     return {"token": auth.issue_token(row), "name": row["full_name"], "role": row["role"],
             "tenant": row["tenant_name"]}
@@ -87,12 +103,14 @@ def list_conversations(user: User = Depends(current_user), limit: int = Query(25
         where.append("(c.started_at, c.id) < (%s, %s)")
         args.extend(_decode_cursor(cursor))
     with db.tenant_tx(user.tenant_id) as conn:
+        # `where` holds only the fixed strings above; every value is a bound parameter.
         rows = conn.execute(
             f"""SELECT c.id, c.agent, c.customer, c.channel, c.started_at, c.duration_s, c.status,
                        a.sentiment::float, a.intent, a.churn_risk, a.quality_score, a.summary
                   FROM conversations c LEFT JOIN analyses a ON a.conversation_id = c.id
                  WHERE {' AND '.join(where)}
-                 ORDER BY c.started_at DESC, c.id DESC LIMIT %s""", (*args, limit + 1)).fetchall()
+                 ORDER BY c.started_at DESC, c.id DESC LIMIT %s""",  # nosec B608
+            (*args, limit + 1)).fetchall()
     more, rows = len(rows) > limit, rows[:limit]
     last = rows[-1] if rows else None
     next_cursor = base64.urlsafe_b64encode(f"{last['started_at'].isoformat()}|{last['id']}".encode()).decode() \

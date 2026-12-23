@@ -150,6 +150,11 @@ Fill in the response schema. Rules:
 </transcript>"""
 
 
+def _as_data(transcript: str) -> str:
+    """A transcript that contains our own closing tag could end the data block early and add instructions."""
+    return re.sub(r"<\s*/?\s*transcript\b[^>]*>", "[tag removed]", transcript, flags=re.IGNORECASE)
+
+
 class GeminiAnalyzer:
     """Gemini through Vertex AI (service-account IAM) or, if GEMINI_API_KEY is set, the Gemini API."""
 
@@ -174,7 +179,7 @@ class GeminiAnalyzer:
         labels = "; ".join(f"{k}: {', '.join(sorted(v))}" for k, v in LABELS.items())
         response = self.client.models.generate_content(
             model=self.model,
-            contents=_PROMPT.format(labels=labels, transcript=transcript),
+            contents=_PROMPT.format(labels=labels, transcript=_as_data(transcript)),
             config=types.GenerateContentConfig(temperature=0, response_mime_type="application/json",
                                                response_schema=Analysis),
         )

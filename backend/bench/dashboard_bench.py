@@ -17,6 +17,7 @@ sys.path.insert(0, str(ROOT / "backend"))
 ADMIN = os.environ["ADMIN_DATABASE_URL"]
 os.environ["DATABASE_URL"] = ADMIN.replace("postgres:postgres@", "earshot_app:earshot@")
 os.environ.setdefault("JWT_SECRET", "x" * 32)
+os.environ["ALLOW_UNSIGNED_PUSH"] = "1"
 
 import psycopg  # noqa: E402
 from earshot import db  # noqa: E402
