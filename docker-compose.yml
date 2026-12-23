@@ -1,0 +1,36 @@
+# Full local stack: docker compose up --build, then open http://localhost:5173 (npm run dev in frontend/)
+x-app: &app
+  build: { context: ., dockerfile: backend/Dockerfile }
+  environment: &env
+    DATABASE_URL: postgresql://earshot_app:earshot@db:5432/earshot
+    GOOGLE_CLOUD_PROJECT: earshot-local
+    PUBSUB_EMULATOR_HOST: pubsub:8085
+    STORAGE_EMULATOR_HOST: http://gcs:4443
+    JWT_SECRET: local-development-secret-not-for-production
+    CORS_ORIGINS: http://localhost:5173
+services:
+  db:
+    image: postgres:17
+    environment: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: earshot }
+    ports: ["5432:5432"]
+    healthcheck: { test: [CMD-SHELL, pg_isready -U postgres], interval: 2s, retries: 20 }
+  pubsub:
+    image: gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators
+    command: gcloud beta emulators pubsub start --host-port=0.0.0.0:8085 --project=earshot-local
+  gcs:
+    image: fsouza/fake-gcs-server:1.52.2
+    command: -scheme http -port 4443 -public-host gcs:4443
+  setup:
+    <<: *app
+    environment: { <<: *env, ADMIN_DATABASE_URL: "postgresql://postgres:postgres@db:5432/earshot", PUSH_ENDPOINT: "http://worker:8080/pubsub/push" }
+    volumes: ["./db:/srv/db:ro"]
+    command: python -m earshot.local_setup
+    depends_on: { db: { condition: service_healthy }, pubsub: { condition: service_started }, gcs: { condition: service_started } }
+  api:
+    <<: *app
+    ports: ["8080:8080"]
+    depends_on: { setup: { condition: service_completed_successfully } }
+  worker:
+    <<: *app
+    environment: { <<: *env, APP: "earshot.worker:app" }
+    depends_on: { setup: { condition: service_completed_successfully } }
