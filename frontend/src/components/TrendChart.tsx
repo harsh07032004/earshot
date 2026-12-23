@@ -4,10 +4,10 @@ import { day } from "../format";
 export interface Point { day: string; value: number | null }
 interface Props {
   points: Point[]; kind: "bar" | "line"; name: string;
-  format: (v: number) => string; domain?: [number, number]; height?: number;
+  format: (v: number) => string; axis?: (v: number) => string; domain?: [number, number]; height?: number;
 }
 
-const W = 640, PAD = { top: 14, right: 12, bottom: 24, left: 40 };
+const W = 640, PAD = { top: 14, right: 12, bottom: 32, left: 40 };
 
 function niceMax(v: number): number {
   const p = 10 ** Math.floor(Math.log10(Math.max(v, 1)));
@@ -15,7 +15,7 @@ function niceMax(v: number): number {
 }
 
 /** One series over days. Hover, touch or arrow keys show a day's value; the table shows them all. */
-export function TrendChart({ points, kind, name, format, domain, height = 200 }: Props) {
+export function TrendChart({ points, kind, name, format, axis = format, domain, height = 230 }: Props) {
   const [active, setActive] = useState<number | null>(null);
   const [table, setTable] = useState(false);
   const label = useId();
@@ -25,7 +25,7 @@ export function TrendChart({ points, kind, name, format, domain, height = 200 }:
   const x = (i: number) => PAD.left + band * (i + 0.5);
   const y = (v: number) => PAD.top + plotH * (1 - (v - lo) / (hi - lo || 1));
   const ticks = [lo, (lo + hi) / 2, hi];
-  const step = Math.max(1, Math.ceil(points.length / 6));
+  const step = Math.max(1, Math.ceil(points.length / 5));
 
   const segments: string[] = [];
   let pen = false;
@@ -69,11 +69,11 @@ export function TrendChart({ points, kind, name, format, domain, height = 200 }:
           {ticks.map((t) => (
             <g key={t}>
               <line className="grid" x1={PAD.left} x2={W - PAD.right} y1={y(t)} y2={y(t)} />
-              <text className="tick" x={PAD.left - 8} y={y(t) + 4} textAnchor="end">{format(t)}</text>
+              <text className="tick" x={PAD.left - 8} y={y(t) + 5} textAnchor="end">{axis(t)}</text>
             </g>
           ))}
           {points.map((p, i) => (points.length - 1 - i) % step === 0 && (
-            <text key={p.day} className="tick" x={x(i)} y={height - 6} textAnchor={i === points.length - 1 && points.length > 12 ? "end" : "middle"}>{day(p.day)}</text>
+            <text key={p.day} className="tick" x={x(i)} y={height - 8} textAnchor={i === points.length - 1 && points.length > 12 ? "end" : "middle"}>{day(p.day)}</text>
           ))}
           {active !== null && <line className="cursor" x1={x(active)} x2={x(active)} y1={PAD.top} y2={PAD.top + plotH} />}
           {kind === "bar" && points.map((p, i) => {

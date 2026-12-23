@@ -29,13 +29,13 @@ export function DashboardPage() {
               <TrendChart kind="bar" name="Conversations" format={(v) => String(Math.round(v))} points={data.trend.map((t) => ({ day: t.day, value: t.conversations }))} />
             </Card>
             <Card title="Average customer sentiment">
-              <TrendChart kind="line" name="Sentiment" domain={[-1, 1]} format={signed} points={data.trend.map((t) => ({ day: t.day, value: t.sentiment }))} />
+              <TrendChart kind="line" name="Sentiment" domain={[-1, 1]} format={signed} axis={(v) => (v > 0 ? "+1" : v < 0 ? "−1" : "0")} points={data.trend.map((t) => ({ day: t.day, value: t.sentiment }))} />
             </Card>
           </div>
           <Card title="What customers bring up" note="Mentions, on one scale"><SignalBars signals={data.signals} /></Card>
           <Card title="Agent leaderboard" note="Ranked by average quality score">
             <div className="table-scroll"><table>
-              <thead><tr><th>Rank</th><th>Agent</th><th className="num">Conversations</th><th className="num">Quality</th><th className="num">Sentiment</th></tr></thead>
+              <thead><tr><th>Rank</th><th>Agent</th><th className="num">Volume</th><th className="num">Quality</th><th className="num">Sentiment</th></tr></thead>
               <tbody>{data.leaderboard.map((r) => (
                 <tr key={r.agent}><td>{r.rank}</td><td>{r.agent}</td><td className="num">{r.conversations}</td><td className="num">{r.quality.toFixed(0)}</td><td className="num">{signed(r.sentiment)}</td></tr>
               ))}</tbody></table></div>
